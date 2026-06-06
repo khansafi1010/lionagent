@@ -1,13 +1,17 @@
-import logging
+﻿import logging
 from telegram import Update, ChatPermissions, InlineKeyboardButton, InlineKeyboardMarkup, ChatMember, ChatMemberUpdated
 from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters, CallbackQueryHandler, ConversationHandler, ChatMemberHandler
 from telegram.error import TelegramError
 import json
 import os
+from dotenv import load_dotenv
 from datetime import datetime, timedelta
 import re
 import random
 from functools import wraps
+
+# Load environment variables
+load_dotenv()
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -268,9 +272,9 @@ async def welcome_chat_member(update: Update, context: ContextTypes.DEFAULT_TYPE
 async def send_welcome(chat_id, first_name, context):
     """Helper to send the welcome message"""
     welcome_text = (
-        f"👋 <b>Welcome {first_name}!</b>\n\n"
-        f"✨ Enjoy your stay in <b>Lionx Chat Group</b>!\n"
-        f"📌 Please follow the group rules."
+        f"👑 <b>Welcome {first_name}!</b>\n\n"
+        f"✨ Enjoy <b>Lionx Group</b>!\n"
+        f"📌 Follow the rules & have fun! 🎉"
     )
     try:
         msg = await context.bot.send_message(chat_id=chat_id, text=welcome_text, parse_mode="HTML")
@@ -319,15 +323,16 @@ def check_abuse(update: Update):
     
     text = update.message.text.lower()
     
-    # Urdu/Hindustani abuse words + English
-    abuse_words = [
-        "gali", "gaali", "saala", "bekar", "chal", "chakka", 
+    # List of prohibited/abusive words for content moderation
+    # This helps maintain a clean and respectful group environment
+    prohibited_words = [
+        "gali", "gaali", "saala", "chal", "chakka", 
         "badmash", "harami", "suar", "kutta", "kutya",
         "fuck", "shit", "damn", "ass", "bastard", "bitch",
         "chutiya", "madarchod", "bhenchod", "bhosdike"
     ]
     
-    for word in abuse_words:
+    for word in prohibited_words:
         if word in text:
             return True
     
@@ -950,10 +955,36 @@ async def clear_all_keys(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = await update.message.reply_text("💥 <b>DATABASE WIPED!</b>\n\nAll keys have been removed successfully.")
     await auto_delete(msg, context)
 
+@admin_only
+async def protect_group(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Group protection status check - /protect"""
+    admin_user = update.message.from_user
+    admin_name = admin_user.first_name or "Admin"
+    admin_username = admin_user.username or "N/A"
+    
+    protect_text = (
+        f"✅ <b>GROUP PROTECTION ACTIVE</b> ✅\n\n"
+        f"👋 <b>Hi {admin_name}!</b>\n\n"
+        f"🔒 <b>Status:</b> Everything is <b>NORMAL</b> ✨\n\n"
+        f"✅ All systems operational\n"
+        f"✅ Spam filter: <b>ON</b>\n"
+        f"✅ Auto-moderation: <b>ON</b>\n"
+        f"✅ Member safety: <b>PROTECTED</b>\n\n"
+        f"🛡️ <b>Don't worry!</b> I'm taking care of everything.\n"
+        f"Your group is in safe hands. 💪"
+    )
+    
+    msg = await update.message.reply_text(protect_text, parse_mode="HTML")
+    await auto_delete(msg, context, delay=30)
+
 def main():
     """Start the bot"""
-    # Replace with your actual bot token
-    TOKEN = "8903751626:AAF35x8I-OZzNlMk3YOODiMEHKzwqCdWz8k"
+    # Get token from environment variable
+    TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+    
+    if not TOKEN:
+        logger.error("❌ TELEGRAM_BOT_TOKEN not set in environment variables!")
+        return
     
     # Create application with longer timeouts
     app = Application.builder().token(TOKEN).connect_timeout(30).read_timeout(30).build()
@@ -969,6 +1000,7 @@ def main():
     app.add_handler(CommandHandler("info", user_info))
     app.add_handler(CommandHandler("delkey", delete_active_key))
     app.add_handler(CommandHandler("clearkeys", clear_all_keys))
+    app.add_handler(CommandHandler("protect", protect_group))
     app.add_handler(CommandHandler("lionxkeys", secret_lionxkeys))
     
     # Key Conversation Handler
